@@ -1,0 +1,32 @@
+{
+  "version": "0.1",
+  "runtimes": {
+    "nodejs18.x": {
+      "runtime": "nodejs18.x",
+      "architectures": {
+        "x86_64": {}
+      }
+    }
+  },
+  "events": {
+    "VoiceHabitLambda": {
+      "Type": "Api",
+      "Properties": {
+        "Path": "/voice-habit",
+        "Method": "post"
+      }
+    }
+  },
+  "globals": {
+    "Function": {
+      "Timeout": 30,
+      "Runtime": "nodejs18.x",
+      "Environment": {
+        "Variables": {
+          "GCP_API_BASE_URL": "https://your-gcp-api.com/api/v1",
+          "GCP_API_KEY": "your-gcp-api-key-here"
+        }
+      }
+    }
+  }
+}

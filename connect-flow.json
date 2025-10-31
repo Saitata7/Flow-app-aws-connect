@@ -1,0 +1,121 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "MainMenu",
+  "Metadata": {
+    "entryPointPosition": {"x": 0, "y": 0},
+    "snapToGrid": false,
+    "ActionMetadata": {
+      "MainMenu": {"position": {"x": 0, "y": 0}},
+      "GetCustomerInput": {"position": {"x": 0, "y": 100}},
+      "InvokeLambda": {"position": {"x": 0, "y": 200}},
+      "PlayResponse": {"position": {"x": 0, "y": 300}},
+      "ErrorHandler": {"position": {"x": 200, "y": 200}},
+      "EndCall": {"position": {"x": 0, "y": 400}}
+    }
+  },
+  "Actions": [
+    {
+      "Identifier": "MainMenu",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "Welcome to Voice Habit Assistant! I can help you track your habits. You can say things like 'Mark meditation as done', 'What's my streak for journaling', or 'Add a new habit - read books daily'. How can I help you today?",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "GetCustomerInput",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "GetCustomerInput",
+      "Type": "GetCustomerInput",
+      "Parameters": {
+        "Text": "Please tell me what you'd like to do with your habits.",
+        "TextToSpeechVoice": "Joanna",
+        "InputType": "Voice",
+        "Timeout": "5"
+      },
+      "Transitions": {
+        "NextAction": "InvokeLambda",
+        "Errors": [
+          {
+            "NextAction": "ErrorHandler",
+            "ErrorType": "NoInput"
+          },
+          {
+            "NextAction": "ErrorHandler",
+            "ErrorType": "InvalidInput"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "InvokeLambda",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "FunctionArn": "${LambdaFunctionArn}",
+        "InvocationType": "RequestResponse",
+        "Parameters": {
+          "speechText": "${CustomerInput}"
+        }
+      },
+      "Transitions": {
+        "NextAction": "PlayResponse",
+        "Errors": [
+          {
+            "NextAction": "ErrorHandler",
+            "ErrorType": "ServiceError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "PlayResponse",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "${LambdaResponse.responseText}",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "GetCustomerInput",
+        "Errors": [],
+        "Conditions": [
+          {
+            "NextAction": "EndCall",
+            "Condition": {
+              "Operator": "Equals",
+              "Operand1": "${LambdaResponse.responseText}",
+              "Operand2": "Thank you for using Voice Habit Assistant. Have a great day!"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "ErrorHandler",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "I'm sorry, I didn't catch that. Please try again or say 'help' for examples of what you can do.",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "GetCustomerInput",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "EndCall",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {
+        "NextAction": null,
+        "Errors": [],
+        "Conditions": []
+      }
+    }
+  ]
+}

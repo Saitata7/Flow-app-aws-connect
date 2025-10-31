@@ -1,0 +1,136 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "OutboundCall",
+  "Metadata": {
+    "entryPointPosition": {"x": 0, "y": 0},
+    "snapToGrid": false,
+    "ActionMetadata": {
+      "OutboundCall": {"position": {"x": 0, "y": 0}},
+      "PlayWelcome": {"position": {"x": 0, "y": 100}},
+      "GetCustomerInput": {"position": {"x": 0, "y": 200}},
+      "InvokeLambda": {"position": {"x": 0, "y": 300}},
+      "PlayResponse": {"position": {"x": 0, "y": 400}},
+      "LoopBack": {"position": {"x": 0, "y": 500}},
+      "ErrorHandler": {"position": {"x": 200, "y": 300}},
+      "EndCall": {"position": {"x": 0, "y": 600}}
+    }
+  },
+  "Actions": [
+    {
+      "Identifier": "OutboundCall",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "Welcome! This is your Voice Habit Assistant calling.",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "PlayWelcome",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "PlayWelcome",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "Hello! This is your Voice Habit Assistant calling. I'm here to help you manage your habits. What would you like to do today?",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "GetCustomerInput",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "GetCustomerInput",
+      "Type": "GetCustomerInput",
+      "Parameters": {
+        "Text": "Please tell me what you'd like to do with your habits.",
+        "TextToSpeechVoice": "Joanna",
+        "InputType": "Voice",
+        "Timeout": "10"
+      },
+      "Transitions": {
+        "NextAction": "InvokeLambda",
+        "Errors": [
+          {
+            "NextAction": "ErrorHandler",
+            "ErrorType": "NoInput"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "InvokeLambda",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "FunctionArn": "${LambdaFunctionArn}",
+        "InvocationType": "RequestResponse",
+        "Parameters": {
+          "speechText": "${CustomerInput}"
+        }
+      },
+      "Transitions": {
+        "NextAction": "PlayResponse",
+        "Errors": [
+          {
+            "NextAction": "ErrorHandler",
+            "ErrorType": "ServiceError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "PlayResponse",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "${LambdaResponse.responseText}",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "LoopBack",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "LoopBack",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "Is there anything else I can help you with?",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "GetCustomerInput",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "ErrorHandler",
+      "Type": "PlayPrompt",
+      "Parameters": {
+        "Text": "I'm sorry, I didn't catch that. Please try again or say goodbye to end the call.",
+        "TextToSpeechVoice": "Joanna"
+      },
+      "Transitions": {
+        "NextAction": "GetCustomerInput",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "EndCall",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {
+        "NextAction": null,
+        "Errors": [],
+        "Conditions": []
+      }
+    }
+  ]
+}

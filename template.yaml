@@ -1,0 +1,179 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Voice Habit Assistant - Amazon Connect integration with AWS Lambda
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: nodejs18.x
+    Environment:
+      Variables:
+        GCP_API_BASE_URL: !Ref GCPApiBaseUrl
+        GCP_API_KEY: !Ref GCPApiKey
+        USER_ID: !Ref UserId
+        FIREBASE_PROJECT_ID: !Ref FirebaseProjectId
+        FIREBASE_PRIVATE_KEY: !Ref FirebasePrivateKey
+        FIREBASE_CLIENT_EMAIL: !Ref FirebaseClientEmail
+        USER_NAME: !Ref UserName
+
+Parameters:
+  GCPApiBaseUrl:
+    Type: String
+    Description: Base URL for GCP Habit Tracker API
+    NoDefaultValue: true
+  
+  UserId:
+    Type: String
+    Description: User ID for GCP API
+    NoDefaultValue: true
+  
+  GCPApiKey:
+    Type: String
+    Description: API Key for GCP Habit Tracker API (optional if using Firebase JWT)
+    Default: ""
+    NoEcho: true
+  
+  FirebaseProjectId:
+    Type: String
+    Description: Firebase Project ID for JWT authentication
+    NoDefaultValue: true
+  
+  FirebasePrivateKey:
+    Type: String
+    Description: Firebase Private Key for JWT authentication
+    NoDefaultValue: true
+  
+  FirebaseClientEmail:
+    Type: String
+    Description: Firebase Client Email for JWT authentication
+    NoDefaultValue: true
+  
+  UserName:
+    Type: String
+    Description: Optional user name for personalization in messages
+    Default: "there"
+
+Resources:
+  VoiceHabitLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: VoiceHabitAssistant
+      CodeUri: src/
+      Handler: index.handler
+      Description: Processes voice commands for habit tracking
+      Events:
+        ConnectEvent:
+          Type: Api
+          Properties:
+            Path: /voice-habit
+            Method: post
+
+  ConnectInstance:
+    Type: AWS::Connect::Instance
+    Properties:
+      IdentityManagementType: CONNECT_MANAGED
+      InstanceAlias: !Sub '${AWS::StackName}-voice-habit'
+      InboundCallsEnabled: true
+      OutboundCallsEnabled: false
+
+  ConnectContactFlow:
+    Type: AWS::Connect::ContactFlow
+    Properties:
+      InstanceId: !Ref ConnectInstance
+      Name: VoiceHabitAssistant
+      Type: CONTACT_FLOW
+      Content: !Sub |
+        {
+          "Version": "2019-10-30",
+          "StartAction": "MainMenu",
+          "Metadata": {
+            "entryPointPosition": {"x": 0, "y": 0},
+            "snapToGrid": false,
+            "ActionMetadata": {
+              "MainMenu": {"position": {"x": 0, "y": 0}},
+              "GetCustomerInput": {"position": {"x": 0, "y": 100}},
+              "InvokeLambda": {"position": {"x": 0, "y": 200}},
+              "PlayPrompt": {"position": {"x": 0, "y": 300}}
+            }
+          },
+          "Actions": [
+            {
+              "Identifier": "MainMenu",
+              "Type": "PlayPrompt",
+              "Parameters": {
+                "Text": "Welcome to Voice Habit Assistant. How can I help you with your habits today?",
+                "TextToSpeechVoice": "Joanna"
+              },
+              "Transitions": {
+                "NextAction": "GetCustomerInput",
+                "Errors": [],
+                "Conditions": []
+              }
+            },
+            {
+              "Identifier": "GetCustomerInput",
+              "Type": "GetCustomerInput",
+              "Parameters": {
+                "Text": "Please tell me what you'd like to do with your habits.",
+                "TextToSpeechVoice": "Joanna",
+                "InputType": "Voice"
+              },
+              "Transitions": {
+                "NextAction": "InvokeLambda",
+                "Errors": [],
+                "Conditions": []
+              }
+            },
+            {
+              "Identifier": "InvokeLambda",
+              "Type": "InvokeLambdaFunction",
+              "Parameters": {
+                "FunctionArn": !GetAtt VoiceHabitLambda.Arn,
+                "InvocationType": "RequestResponse"
+              },
+              "Transitions": {
+                "NextAction": "PlayPrompt",
+                "Errors": [],
+                "Conditions": []
+              }
+            },
+            {
+              "Identifier": "PlayPrompt",
+              "Type": "PlayPrompt",
+              "Parameters": {
+                "Text": "Thank you for using Voice Habit Assistant. Have a great day!",
+                "TextToSpeechVoice": "Joanna"
+              },
+              "Transitions": {
+                "NextAction": null,
+                "Errors": [],
+                "Conditions": []
+              }
+            }
+          ]
+        }
+
+  LambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref VoiceHabitLambda
+      Action: lambda:InvokeFunction
+      Principal: connect.amazonaws.com
+      SourceArn: !Sub 'arn:aws:connect:${AWS::Region}:${AWS::AccountId}:instance/${ConnectInstance}'
+
+Outputs:
+  ConnectInstanceId:
+    Description: Amazon Connect Instance ID
+    Value: !Ref ConnectInstance
+    Export:
+      Name: !Sub '${AWS::StackName}-ConnectInstanceId'
+  
+  LambdaFunctionArn:
+    Description: Lambda Function ARN
+    Value: !GetAtt VoiceHabitLambda.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-LambdaFunctionArn'
+  
+  ConnectPhoneNumber:
+    Description: Connect Phone Number (claim one in the console)
+    Value: "Please claim a phone number in the Amazon Connect console"
